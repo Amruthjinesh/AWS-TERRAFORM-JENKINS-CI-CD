@@ -9,7 +9,13 @@ pipeline {
       steps { sh 'terraform validate' }
     }
     stage('Plan') {
-      steps { sh 'terraform plan -input=false' }
+      steps { sh 'terraform plan -input=false -out=tfplan' }
+    }
+    stage('Apply') {
+      steps {
+        input message: 'Build this in AWS?', ok: 'Approve'
+        sh 'terraform apply -input=false tfplan'
+      }
     }
   }
 }
