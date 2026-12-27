@@ -1,105 +1,122 @@
 # AWS Terraform Jenkins CI/CD
 
-A push to GitHub triggers Jenkins to provision a new AWS server using Terraform, deploy a status dashboard using Docker Compose, and verify that everything works. A single typed word safely destroys the infrastructure.
+A GitHub push triggers Jenkins to provision AWS infrastructure using Terraform, deploy my Flask-based Status Dashboard using Docker Compose, and verify that the services are working. Infrastructure creation requires manual approval, and destruction requires a typed confirmation word.
 
 ## 🚀 What It Does
 
-1. Push code to this GitHub repository.
-2. A GitHub webhook triggers a Jenkins pipeline.
-3. Jenkins runs Terraform on a dedicated deploy agent and generates an execution plan.
-4. I review and approve the Terraform plan.
-5. Terraform provisions a Security Group and a `t3.micro` EC2 instance in London (`eu-west-2`).
-6. The EC2 instance automatically installs Docker during its first boot.
-7. Jenkins connects over SSH, copies the dashboard application, and starts it using Docker Compose.
-8. Jenkins performs a health check to verify that the dashboard is responding.
+1. Push code to the GitHub repository.
+2. A GitHub webhook triggers the Jenkins pipeline.
+3. Jenkins runs Terraform on a dedicated deploy agent.
+4. Terraform initializes, validates, and generates an execution plan.
+5. I review and approve the plan.
+6. Terraform creates a Security Group and a `t3.micro` EC2 instance in London (`eu-west-2`).
+7. The EC2 instance automatically installs Docker during its first boot.
+8. Jenkins connects through SSH, copies the dashboard application, and starts it using Docker Compose.
+9. Jenkins verifies that the dashboard responds successfully.
 
 ## 🏗️ Architecture
 
 ```text
-                  GitHub
-                     |
-                  Webhook
-                     |
-                     v
-              Jenkins Controller
-                     |
-                     v
-                Deploy Agent
-              (Runs Terraform)
-                     |
-                     v
-              AWS EC2 App Server
-                 (Docker)
-                     |
-              -----------------
-              |               |
-              v               v
-          Flask App       PostgreSQL 16
-              |
-              v
-        Status Dashboard
+                     GitHub
+                        |
+                     Webhook
+                        |
+                        v
+               Jenkins Controller
+                        |
+                        v
+                  Deploy Agent
+                (Runs Terraform)
+                        |
+                        v
+                 AWS EC2 Server
+                     (Docker)
+                        |
+                 Docker Compose
+                        |
+                -----------------
+                |               |
+                v               v
+             Flask App      PostgreSQL 16
+                |
+                v
+          Status Dashboard
 
-Health Monitoring:
-  Jenkins Controller <--- Dashboard
-  Deploy Agent       <--- Dashboard
+          Health Monitoring
+          -----------------
+          Jenkins Controller
+          Deploy Agent
 ```
 
 All infrastructure runs inside a single VPC and communicates using private IP addresses.
 
-## ⚙️ Pipeline Stages
+## ⚙️ Jenkins Pipeline Stages
 
 | Stage | Description |
 |---|---|
 | **Init** | Initializes the Terraform working directory. |
-| **Validate** | Checks Terraform configuration for errors. |
-| **Plan** | Generates and displays the infrastructure changes. |
-| **Apply** | Waits for manual approval before provisioning AWS resources. |
+| **Validate** | Validates Terraform configuration. |
+| **Plan** | Generates and displays infrastructure changes. |
+| **Apply** | Waits for manual approval before creating AWS resources. |
 | **Deploy** | Connects through SSH, copies the application, and starts Docker Compose. |
-| **Health Check** | Verifies that the dashboard is responding correctly. |
-| **Destroy** | Deletes the infrastructure only after typed confirmation. |
+| **Health Check** | Checks whether the dashboard is responding correctly. |
+| **Destroy** | Deletes infrastructure only after typed confirmation. |
 
-## 📊 The Status Dashboard
+## 📊 Status Dashboard
 
-The project includes a Flask application backed by PostgreSQL 16.
+The pipeline deploys my separate Flask-based Status Dashboard project.
 
-It monitors two services every 30 seconds:
+It uses Python 3.12, Flask, PostgreSQL 16, Docker, and Docker Compose.
+
+The dashboard monitors two services every 30 seconds:
 
 | Service | Check Method | Expected Response |
 |---|---|---|
 | Jenkins Controller | HTTP request to login page | HTTP 200 |
 | Deploy Agent | SSH connection on port 22 | Response starting with `SSH-` |
 
+### Dashboard Features
+
+- Live UP/DOWN status for monitored services.
+- Green and red status indicators.
+- PostgreSQL database to store monitoring results.
+- History table showing the last 10 checks.
+- Automatic page refresh every 30 seconds.
+- Docker Compose with separate application and database services.
+- Persistent PostgreSQL storage using a Docker volume.
+- PostgreSQL health check using `pg_isready`.
+- Application startup waits until PostgreSQL is healthy.
+
 ### Health Check Improvement
 
 The initial version marked a server as UP whenever a connection was established, even if the server returned an error.
 
-I fixed this by validating the actual response rather than checking connectivity alone.
+I improved the health-check logic to validate the actual response.
 
-**Test performed:**
-- Stopped the Jenkins service.
-- Verified that the dashboard displayed Jenkins as DOWN.
-- Restarted Jenkins.
-- Verified that the dashboard displayed Jenkins as UP again.
+**Testing performed:**
+
+1. Stopped the Jenkins service.
+2. Verified that the dashboard displayed Jenkins as DOWN.
+3. Restarted Jenkins.
+4. Verified that the dashboard displayed Jenkins as UP again.
 
 ## 🔐 Security and Safety
-
-Security and controlled infrastructure management were important design considerations.
 
 - **No hardcoded secrets:** SSH keys and database passwords are stored in Jenkins Credentials.
 - **IAM roles:** Terraform uses an EC2 IAM role with permissions restricted to resources tagged `Project=capstone` in `eu-west-2`.
 - **No AWS access keys:** Uses IAM role-based authentication.
 - **Restricted SSH:** The application server accepts SSH connections only from the deploy agent.
-- **Private access:** The dashboard is accessible only from within the VPC.
+- **Private networking:** The dashboard is accessible only from inside the VPC.
 - **Protected destruction:** Infrastructure deletion requires the exact confirmation word `DESTROY`.
-- **Invalid confirmation:** Entering an incorrect word prevents deletion.
+- **Invalid confirmation:** An incorrect confirmation prevents deletion.
 - **Build concurrency:** Only one pipeline build can run at a time.
-- **Terraform state protection:** State is stored on the deploy agent and excluded from GitHub.
+- **Terraform state:** Stored on the deploy agent and excluded from GitHub.
 
 ## 🛠️ How to Use
 
 ### Deploy Infrastructure
 
-1. Push your changes to the `main` branch.
+1. Push changes to the `main` branch.
 2. Wait for the Jenkins pipeline to start.
 3. Review the Terraform execution plan.
 4. Approve the Apply stage.
@@ -110,4 +127,55 @@ Security and controlled infrastructure management were important design consider
 
 1. Open the Jenkins job.
 2. Select **Build with Parameters**.
-3. Set
+3. Set `ACTION` to `destroy`.
+4. Enter `DESTROY` in the confirmation parameter.
+5. Start the build.
+
+The pipeline deletes infrastructure only when the confirmation matches.
+
+## 📸 Project Screenshots
+
+Add screenshots demonstrating the deployment and safety mechanisms.
+
+| Screenshot | Description |
+|---|---|
+| Jenkins Apply | Console showing Terraform Apply complete. |
+| AWS EC2 | EC2 console showing `capstone-app` running. |
+| Dashboard UP | Jenkins and Deploy Agent showing UP. |
+| Dashboard DOWN | Dashboard showing a monitored service as DOWN. |
+| Safety Check | Incorrect confirmation showing nothing was deleted. |
+| Destroy Complete | Jenkins console showing successful destruction. |
+
+<!-- Add screenshots here -->
+
+## 📚 What I Learned
+
+- Understanding Terraform Plan, Apply, and State.
+- Provisioning AWS infrastructure using Terraform and IAM roles.
+- Integrating GitHub webhooks with Jenkins pipelines.
+- Automating deployments using SSH and Docker Compose.
+- Deploying Flask applications with PostgreSQL.
+- Implementing health checks that validate actual service responses.
+- Managing infrastructure creation and destruction through CI/CD.
+- Troubleshooting Jenkins builds and workspace folder locks.
+
+## 🔧 Known Limitations and Future Improvements
+
+- The Jenkins console approval button does not respond in my browser, so I currently approve through the Script Console.
+- Port `8080` on the Jenkins controller still needs to be restricted.
+- Add phone notifications for approval requests.
+- Explore Kubernetes integration in a future version.
+
+## 🧰 Technologies Used
+
+| Category | Technologies |
+|---|---|
+| Cloud | AWS EC2, VPC, IAM, Security Groups |
+| Infrastructure as Code | Terraform |
+| CI/CD | Jenkins |
+| Version Control | Git, GitHub |
+| Containers | Docker, Docker Compose |
+| Application | Python 3.12, Flask |
+| Database | PostgreSQL 16 |
+| Operating System | Ubuntu Linux |
+| Networking | SSH, HTTP, Private IP Networking |
