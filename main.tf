@@ -63,6 +63,16 @@ resource "aws_instance" "app" {
   subnet_id              = var.subnet_id
   vpc_security_group_ids = [aws_security_group.app.id]
 
+  user_data = <<-EOT
+    #!/bin/bash
+    apt-get update -y
+    apt-get install -y docker.io docker-compose-v2
+    systemctl enable --now docker
+    usermod -aG docker ubuntu
+  EOT
+
+  user_data_replace_on_change = true
+
   tags = {
     Name    = "capstone-app"
     Project = "capstone"
