@@ -1,65 +1,113 @@
-## AWS Terraform Jenkins CI/CD
-# A push to GitHub makes Jenkins build a new AWS server with Terraform, deploy a status dashboard on it with Docker Compose, and check that it works. One typed word destroys it again.
-# What it does
-1.  I push code to this repo.
-2.  A GitHub webhook starts a Jenkins job.
-3.  Jenkins runs Terraform on a deploy agent and plans the change.
-4.  I approve the plan.
-5.  Terraform builds a security group and a t3.micro EC2 server in London (eu-west-2). The server installs Docker by itself on first start.
-6.  Jenkins logs in over SSH, copies the dashboard app and starts it with Docker Compose.
-7.  Jenkins checks that the dashboard answers.
-Architecture
-GitHub  --webhook-->  Jenkins controller
-                           |
-                           v
-                      Deploy agent (runs Terraform)
-                           |
-                           v
-                  New EC2 app server (Docker)
-                  Flask dashboard + Postgres 16
-                           ^
-                           |
-         checks Jenkins (login page) and deploy agent (SSH)
-Everything runs in one VPC and talks over private IPs.
-Pipeline stages
-Stage	What it does
-Init	Sets up Terraform
-Validate	Checks the code is valid
-Plan	Shows what will change
-Apply	Waits for my approval, then builds the server
-Deploy	Copies the app over SSH and runs Docker Compose
-Health Check	Asks the dashboard if it answers
-Destroy	Deletes everything, only if I type DESTROY
-The dashboard
-A small Flask app with a Postgres database. It checks two servers every 30 seconds:
-• Jenkins: opens the login page and needs a 200 reply.
-• Deploy agent: connects on port 22 and needs a reply that starts with SSH-.
-The first version said a server was up even when it sent an error back. I fixed that, and tested it by stopping Jenkins. The dashboard showed it as down, then up again after the restart.
-Safety choices
-• No secrets in GitHub. The SSH key and database password are Jenkins credentials.
-• Terraform uses an EC2 role limited to resources tagged Project=capstone in eu-west-2. No access keys.
-• The server accepts SSH only from the deploy agent and the dashboard only from inside the VPC.
-• Destroy needs a typed confirmation word. A wrong word deletes nothing.
-• Only one build can run at a time.
-• Terraform state stays on the deploy agent and is kept out of GitHub.
-How to use it
-Build: push to main, wait for the Approve step, approve, then watch the Health Check say the dashboard is up.
-Destroy: open the job, click Build with Parameters, set ACTION to destroy, type DESTROY, then Build.
-Screenshots
-Add your pictures here:
-• Jenkins log with Apply complete
-• EC2 showing capstone-app running
-• Dashboard with Jenkins and Deploy both up
-• Dashboard showing a DOWN row
-• The Wrong word, nothing deleted line
-• Destroy complete
-What I learned
-• How Terraform plan, apply and state fit together.
-• Why a health check must test the reply, not just the connection.
-• How a pipeline can build and delete real servers safely.
-• How to debug stuck builds and folder locks in Jenkins.
-Known limits and next steps
-• The Approve button in the Jenkins console does not respond in my browser, so I approve through the Script Console.
-• Port 8080 on the Jenkins controller still needs to be restricted.
-• A phone alert for approvals.
-• Kubernetes as a later version.
+# AWS Terraform Jenkins CI/CD
+
+A push to GitHub triggers Jenkins to provision a new AWS server using Terraform, deploy a status dashboard using Docker Compose, and verify that everything works. A single typed word safely destroys the infrastructure.
+
+## 🚀 What It Does
+
+1. Push code to this GitHub repository.
+2. A GitHub webhook triggers a Jenkins pipeline.
+3. Jenkins runs Terraform on a dedicated deploy agent and generates an execution plan.
+4. I review and approve the Terraform plan.
+5. Terraform provisions a Security Group and a `t3.micro` EC2 instance in London (`eu-west-2`).
+6. The EC2 instance automatically installs Docker during its first boot.
+7. Jenkins connects over SSH, copies the dashboard application, and starts it using Docker Compose.
+8. Jenkins performs a health check to verify that the dashboard is responding.
+
+## 🏗️ Architecture
+
+```text
+                  GitHub
+                     |
+                  Webhook
+                     |
+                     v
+              Jenkins Controller
+                     |
+                     v
+                Deploy Agent
+              (Runs Terraform)
+                     |
+                     v
+              AWS EC2 App Server
+                 (Docker)
+                     |
+              -----------------
+              |               |
+              v               v
+          Flask App       PostgreSQL 16
+              |
+              v
+        Status Dashboard
+
+Health Monitoring:
+  Jenkins Controller <--- Dashboard
+  Deploy Agent       <--- Dashboard
+```
+
+All infrastructure runs inside a single VPC and communicates using private IP addresses.
+
+## ⚙️ Pipeline Stages
+
+| Stage | Description |
+|---|---|
+| **Init** | Initializes the Terraform working directory. |
+| **Validate** | Checks Terraform configuration for errors. |
+| **Plan** | Generates and displays the infrastructure changes. |
+| **Apply** | Waits for manual approval before provisioning AWS resources. |
+| **Deploy** | Connects through SSH, copies the application, and starts Docker Compose. |
+| **Health Check** | Verifies that the dashboard is responding correctly. |
+| **Destroy** | Deletes the infrastructure only after typed confirmation. |
+
+## 📊 The Status Dashboard
+
+The project includes a Flask application backed by PostgreSQL 16.
+
+It monitors two services every 30 seconds:
+
+| Service | Check Method | Expected Response |
+|---|---|---|
+| Jenkins Controller | HTTP request to login page | HTTP 200 |
+| Deploy Agent | SSH connection on port 22 | Response starting with `SSH-` |
+
+### Health Check Improvement
+
+The initial version marked a server as UP whenever a connection was established, even if the server returned an error.
+
+I fixed this by validating the actual response rather than checking connectivity alone.
+
+**Test performed:**
+- Stopped the Jenkins service.
+- Verified that the dashboard displayed Jenkins as DOWN.
+- Restarted Jenkins.
+- Verified that the dashboard displayed Jenkins as UP again.
+
+## 🔐 Security and Safety
+
+Security and controlled infrastructure management were important design considerations.
+
+- **No hardcoded secrets:** SSH keys and database passwords are stored in Jenkins Credentials.
+- **IAM roles:** Terraform uses an EC2 IAM role with permissions restricted to resources tagged `Project=capstone` in `eu-west-2`.
+- **No AWS access keys:** Uses IAM role-based authentication.
+- **Restricted SSH:** The application server accepts SSH connections only from the deploy agent.
+- **Private access:** The dashboard is accessible only from within the VPC.
+- **Protected destruction:** Infrastructure deletion requires the exact confirmation word `DESTROY`.
+- **Invalid confirmation:** Entering an incorrect word prevents deletion.
+- **Build concurrency:** Only one pipeline build can run at a time.
+- **Terraform state protection:** State is stored on the deploy agent and excluded from GitHub.
+
+## 🛠️ How to Use
+
+### Deploy Infrastructure
+
+1. Push your changes to the `main` branch.
+2. Wait for the Jenkins pipeline to start.
+3. Review the Terraform execution plan.
+4. Approve the Apply stage.
+5. Wait for deployment and health checks to complete.
+6. Verify that the dashboard reports both services as UP.
+
+### Destroy Infrastructure
+
+1. Open the Jenkins job.
+2. Select **Build with Parameters**.
+3. Set
