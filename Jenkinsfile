@@ -44,7 +44,7 @@ pipeline {
 
             echo "Copying the app..."
             run 'rm -rf status-dashboard && git clone -q --depth 1 -b capstone-branch https://github.com/Amruthjinesh/status-dashboard.git'
-            printf 'DB_PASSWORD=%s\\nTARGETS=%s\\n' "$DB_PASSWORD" 'jenkins=http://172.31.43.232:8080/login' | run 'umask 077; cat > status-app.env'
+            printf 'DB_PASSWORD=%s\\nTARGETS=%s\\n' "$DB_PASSWORD" 'jenkins=http://172.31.43.232:8080/login,deploy=ssh://172.31.35.213' | run 'umask 077; cat > status-app.env'
 
             echo "Starting the app..."
             run 'cd status-dashboard && docker compose --env-file /home/ubuntu/status-app.env up -d --build'
