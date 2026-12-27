@@ -1,6 +1,6 @@
-AWS Terraform Jenkins CI/CD
-A push to GitHub makes Jenkins build a new AWS server with Terraform, deploy a status dashboard on it with Docker Compose, and check that it works. One typed word destroys it again.
-What it does
+## AWS Terraform Jenkins CI/CD
+# A push to GitHub makes Jenkins build a new AWS server with Terraform, deploy a status dashboard on it with Docker Compose, and check that it works. One typed word destroys it again.
+# What it does
 1.  I push code to this repo.
 2.  A GitHub webhook starts a Jenkins job.
 3.  Jenkins runs Terraform on a deploy agent and plans the change.
