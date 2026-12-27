@@ -103,7 +103,7 @@ I improved the health-check logic to validate the actual response.
 ## 🔐 Security and Safety
 
 - **No hardcoded secrets:** SSH keys and database passwords are stored in Jenkins Credentials.
-- **IAM roles:** Terraform uses an EC2 IAM role with permissions restricted to resources tagged `Project=capstone` in `eu-west-2`.
+- **IAM role:** Terraform uses an EC2 IAM role. Changes and deletes are limited to resources tagged `Project=capstone` in `eu-west-2`.
 - **No AWS access keys:** Uses IAM role-based authentication.
 - **Restricted SSH:** The application server accepts SSH connections only from the deploy agent.
 - **Private networking:** The dashboard is accessible only from inside the VPC.
@@ -135,18 +135,33 @@ The pipeline deletes infrastructure only when the confirmation matches.
 
 ## 📸 Project Screenshots
 
-Add screenshots demonstrating the deployment and safety mechanisms.
+### Terraform apply complete
 
-| Screenshot | Description |
-|---|---|
-| Jenkins Apply | Console showing Terraform Apply complete. |
-| AWS EC2 | EC2 console showing `capstone-app` running. |
-| Dashboard UP | Jenkins and Deploy Agent showing UP. |
-| Dashboard DOWN | Dashboard showing a monitored service as DOWN. |
-| Safety Check | Incorrect confirmation showing nothing was deleted. |
-| Destroy Complete | Jenkins console showing successful destruction. |
+![Terraform apply complete](screenshots/apply-complete.png)
 
-<!-- Add screenshots here -->
+### EC2 instances running
+
+![EC2 instances running](screenshots/ec2-running.png)
+
+### Dashboard: Jenkins and Deploy Agent UP
+
+![Dashboard: Jenkins and Deploy Agent UP](screenshots/dashboard-both-up.png)
+
+### Dashboard: Jenkins UP
+
+![Dashboard: Jenkins UP](screenshots/dashboard-up.png)
+
+### Dashboard: DOWN detected, then UP again
+
+![Dashboard: DOWN detected, then UP again](screenshots/dashboard-down.png)
+
+### Safety check: wrong word, nothing deleted
+
+![Safety check: wrong word, nothing deleted](screenshots/wrong-word.png)
+
+### Destroy complete
+
+![Destroy complete](screenshots/destroy-complete.png)
 
 ## 📚 What I Learned
 
@@ -163,6 +178,8 @@ Add screenshots demonstrating the deployment and safety mechanisms.
 
 - The Jenkins console approval button does not respond in my browser, so I currently approve through the Script Console.
 - Port `8080` on the Jenkins controller still needs to be restricted.
+- The webhook URL must be updated when the Jenkins public IP changes.
+- SSH host key checking is turned off during deploy.
 - Add phone notifications for approval requests.
 - Explore Kubernetes integration in a future version.
 
