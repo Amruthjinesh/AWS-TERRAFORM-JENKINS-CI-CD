@@ -182,6 +182,7 @@ The pipeline deletes infrastructure only when the confirmation matches.
 - SSH host key checking is turned off during deploy.
 - Add phone notifications for approval requests.
 - Explore Kubernetes integration in a future version.
+- trial
 
 ## 🧰 Technologies Used
 
